@@ -20,7 +20,7 @@ export function ProductVerification({ onBack }: ProductVerificationProps) {
     setVerificationResult(null);
     
     try {
-      const response = await fetch(`${API_BASE}/verify/${pid.trim()}`);
+      const response = await fetch(`${API_BASE}/api/verify/${pid.trim()}`);
       const data = await response.json();
       
       if (response.ok) {

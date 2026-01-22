@@ -5,9 +5,9 @@ import { ethers } from 'ethers';
 const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 const CONTRACT_ADDRESS = "0xaE036c65C649172b43ef7156b009c6221B596B8b";
 const CONTRACT_ABI = [
-  "function registerProduct(string memory pid, string memory name, address manufacturer) public",
-  "function verifyProduct(string memory pid) public view returns (bool)",
-  "event ProductRegistered(string indexed pid, string name, address indexed manufacturer)"
+  "function anchorBatch(bytes32 merkleRoot, string memory metadataURI) external",
+  "function getBatch(bytes32 merkleRoot) external view returns (string memory metadataURI, address manufacturer, uint256 timestamp)",
+  "event BatchAnchored(bytes32 indexed merkleRoot, address indexed manufacturer, string metadataURI, uint256 timestamp)"
 ];
 
 interface ProductRegistrationProps {
@@ -91,27 +91,36 @@ export function ProductRegistration({ onBack }: ProductRegistrationProps) {
         
         const result = await response.json();
         
-        // Process each generated product and register on blockchain
-        const generatedProducts = [];
+        // Anchor batch to blockchain
         const provider = new ethers.BrowserProvider(window.ethereum);
         const signer = await provider.getSigner();
         const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
         
+        // Generate merkle root for batch
+        const batchData = result.products.map(p => `${p.product_id}|${formData.productName}|${formData.modelNumber}|${formData.manufacturingDate}`).join('');
+        const merkleRoot = ethers.keccak256(ethers.toUtf8Bytes(batchData));
+        const metadataURI = `batch-${Date.now()}-${quantity}-products`;
+        
+        console.log('🔗 Anchoring batch to blockchain...');
+        const tx = await contract.anchorBatch(merkleRoot, metadataURI, {
+          gasLimit: 100000,
+          maxFeePerGas: ethers.parseUnits('20', 'gwei'),
+          maxPriorityFeePerGas: ethers.parseUnits('2', 'gwei')
+        });
+        console.log(`⏳ Transaction sent: ${tx.hash}`);
+        
+        const receipt = await tx.wait();
+        console.log(`✅ Batch anchored on blockchain: ${receipt.transactionHash}`);
+        
+        // Update all products with the same transaction hash
+        const generatedProducts = [];
         for (let i = 0; i < result.products.length; i++) {
           const productData = result.products[i];
           const pid = productData.product_id;
           
-          // Register product on blockchain
-          console.log(`🔗 Registering product ${i + 1} on blockchain...`);
-          const tx = await contract.registerProduct(pid, formData.productName, wallet);
-          console.log(`⏳ Transaction sent: ${tx.hash}`);
-          
-          const receipt = await tx.wait();
-          console.log(`✅ Product ${i + 1} registered on blockchain: ${receipt.transactionHash}`);
-          
           // Update Supabase with transaction hash
           try {
-            console.log(`📊 Updating database with TX: ${receipt.transactionHash}`);
+            console.log(`📊 Updating product ${pid} with TX: ${receipt.transactionHash}`);
             const updateResponse = await fetch(`${API_BASE}/api/products/${pid}/blockchain`, {
               method: 'PATCH',
               headers: {
@@ -142,6 +151,7 @@ export function ProductRegistration({ onBack }: ProductRegistrationProps) {
             model_number: formData.modelNumber,
             txHash: receipt.transactionHash,
             blockNumber: receipt.blockNumber,
+            merkleRoot: merkleRoot,
             qr_code: null, // Will use React QR component
             created_at: new Date().toISOString()
           });
@@ -307,7 +317,7 @@ export function ProductRegistration({ onBack }: ProductRegistrationProps) {
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                       </svg>
-                      Generating PIDs & QR Codes...
+                      Generating & Anchoring to Blockchain...
                     </>
                   ) : (
                     'Generate Products'

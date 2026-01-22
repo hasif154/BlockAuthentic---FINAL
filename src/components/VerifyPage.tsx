@@ -34,7 +34,7 @@ export function VerifyPage() {
   const verifyProduct = async (productId: string) => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_BASE}/verify/${productId}`);
+      const response = await fetch(`${API_BASE}/api/verify/${productId}`);
       const result = await response.json();
       
       if (result.verified && result.supabase) {

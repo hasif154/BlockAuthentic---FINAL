@@ -16,9 +16,7 @@ const supabase = createClient(
 const provider = new ethers.JsonRpcProvider(process.env.SEPOLIA_RPC);
 const CONTRACT_ADDRESS = process.env.ANCHOR_CONTRACT_ADDRESS;
 const CONTRACT_ABI = [
-  "function registerProduct(string memory pid, string memory name, address manufacturer) public",
-  "function verifyProduct(string memory pid) public view returns (bool)",
-  "event ProductRegistered(string indexed pid, string name, address indexed manufacturer)",
+  "function anchorBatch(bytes32 merkleRoot, string memory metadataURI) external",
   "function getBatch(bytes32 merkleRoot) external view returns (string memory metadataURI, address manufacturer, uint256 timestamp)",
   "event BatchAnchored(bytes32 indexed merkleRoot, address indexed manufacturer, string metadataURI, uint256 timestamp)"
 ];
